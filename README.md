@@ -1,127 +1,53 @@
-# Firing Order
+# Firing Order RS
 
-Engines you can drive from your terminal. Every sound is simulated live in C++, with no audio samples and no third-party libraries.
+A pure Rust engine sound library for games and simulators. **[Meenic](https://github.com/Meenic) created [Firing Order](https://github.com/Meenic/firing-order)**, the original C++ simulator. This independent fork ports Meenic’s engine models, all 27 presets and the exterior stereo microphone to Rust.
 
-![The dashboard while driving the Grand Prix V10](media/screenshot.png)
+Supply RPM, throttle and a spark or fuel cut. The library simulates combustion, intake and exhaust pressure waves at 96 kHz and renders stereo audio at 48 or 44.1 kHz. It needs no recordings, third-party crates or C++ compiler.
 
-**Demo** (starts muted, so turn the sound on):
+## Use it
 
-https://github.com/user-attachments/assets/4a88ed44-8601-4b6a-887e-7a305bb086c0
+Add the Git dependency to your `Cargo.toml`. The library lives in [rust/](rust/).
 
-## Download
-
-Get your system's file from the [latest release](https://github.com/Meenic/firing-order/releases/latest) and unpack it.
-
-- **Windows:** 64-bit Intel or AMD. If Windows says it protected your PC, choose "More info", then "Run anyway".
-- **macOS:** 11 or later, Apple Silicon or Intel. The program isn't signed by Apple, so run `xattr -c firing-order` once before you start it.
-- **Linux:** x86-64, Ubuntu 22.04 or Debian 12 and newer. It needs ALSA (`libasound.so.2`), which most desktops already have.
-
-## Drive
-
-1. Open a terminal in the program's folder. It must be at least 80 x 24.
-2. Run `./firing-order`, or just `firing-order` in the Windows Command Prompt.
-3. Press `G` for the automatic gearbox and hold `W`. Or press `A` and let it drive itself.
-
-| | Keys |
-|---|---|
-| **Pedals** | `W` or `↑` gas, `S` or `↓` brake, `V` clutch, `Space` blips the throttle, `0`-`9` hold it at a set position, from closed to full |
-| **Gears** | `X` up, `Z` down, `G` automatic gearbox |
-| **Engine** | `←` `→` change engine, `E` ignition, `K` cold start |
-| **Sound** | `C` moves the microphone (outside, engine bay, cabin), `+` `-` volume, `R` records to a WAV file |
-| **Other** | `A` drives itself, `T` traction control, `L` stalling, `Q` quit |
-
-**Launch control:** in first gear, hold the brake and the gas together, then let go of the brake. Most of the cars and bikes have it.
-
-**Stalling** is off by default. Press `L` to turn it on: in a manual gearbox, releasing the clutch at idle with no gas then stalls the engine. Hold the clutch or shift to neutral, and press `E` to restart. Auto-drive and the automatic gearbox keep slipping the clutch so they do not stall.
-
-**The g-meter** fills to the right when the car speeds up and to the left when it brakes.
-
-**On Linux and macOS**, use a terminal that reports key releases, such as kitty, Ghostty or foot. WezTerm can too, once you set [`config.enable_kitty_keyboard = true`](https://wezterm.org/config/lua/config/enable_kitty_keyboard.html). Others work, but the pedals are less precise and you can't hold two at once, so there is no launch control.
-
-### Controller (Windows)
-
-On Windows the gamepad uses XInput. Xbox 360, Xbox One and Xbox Series controllers work directly; DualShock 4 and DualSense controllers work through an XInput wrapper such as DS4Windows or Steam Input.
-
-| Xbox | DualShock / DualSense | Action |
-|---|---|---|
-| `RT` / `LT` | `R2` / `L2` | Gas / brake (analog) |
-| `RB` / `LB` | `R1` / `L1` | Gear up / down |
-| Left stick down | Left stick down | Clutch (analog) |
-| `B` | Circle | Automatic gearbox |
-| `X` | Square | Traction control |
-| `Y` | Triangle | Auto-drive |
-| `Start` | Options | Ignition |
-| `A` | Cross | Cold start |
-| `Back` | Share / Create | Microphone |
-| D-pad left / right | D-pad left / right | Change engine |
-| D-pad up / down | D-pad up / down | Volume up / down |
-| `L3` / `R3` | `L3` / `R3` | Blip the throttle / record |
-
-## The engines
-
-| Type | For example |
-|---|---|
-| **V engines** | Muscle V8, Exotic V10, Grand Tourer V12 |
-| **Sixes, fives and fours** | Turbo Straight-six, Rally Five-cylinder, 1.9 TDI |
-| **Bikes and oddballs** | Superbike Four, Twin-rotor Rotary, Fart Engine |
-| **Heavy and airborne** | Semi-truck Diesel, Radial Aircraft, Fighter-plane V12 |
-
-Run `./firing-order --list` to see them all.
-
-## How it makes sound
-
-The program simulates each engine 96,000 times a second, and the sound comes out of that:
-
-- Every cylinder has a volume, pressure, temperature and gas mass.
-- Valves open by crank angle, and gas flows through them.
-- Fuel burns, a little differently each time, and pushes the piston, which turns the crankshaft.
-- Pressure waves run through the headers, mufflers and tailpipes and bounce off every joint.
-- A clutch, gearbox, tyres and car set the load on the engine.
-
-So the V8 burble comes from its firing order, and the boxer rumble from headers of unequal length. The physics is simplified: it aims for believable sound, not engineering accuracy.
-
-## Write sound files
-
-```sh
-./firing-order --render 6 v10.wav 30        # 30 seconds of engine 6
-./firing-order --render 6 cabin.wav 30 2    # the same from the cabin (0 outside, 1 engine bay)
-./firing-order --render-all sounds 30       # every engine
+```toml
+[dependencies]
+firing-order = { git = "https://github.com/jonasjancarik/firing-order-rs.git" }
 ```
 
-## Build it yourself
+```rust
+use firing_order::{Engine, Preset};
 
-It is one source file. With CMake, on any system:
+let preset = Preset::by_name("Muscle V8").unwrap();
+let mut engine = Engine::with_preset(preset, 0);
+let mut stereo = [[0.0; 2]; 480];
 
-```sh
-cmake -S . -B build
-cmake --build build --config Release
+// Render 10 ms at 48 kHz, holding 2,400 RPM at half throttle.
+engine.hold(2400.0, 0.5, false);
+engine.render(&mut stereo);
 ```
 
-Or directly:
+Construct the engine off the audio thread. Call `hold` when the controls change and `render` for each output buffer. Use `MixerEngine` for 44.1 kHz. See the [crate guide](rust/README.md) for preset selection, tests and WAV export.
 
-```sh
-# Linux
-g++ -O2 -std=c++17 firing-order.cpp -o firing-order -pthread -ldl
-# macOS
-clang++ -O2 -std=c++17 firing-order.cpp -o firing-order -framework AudioToolbox
-# Windows (Visual Studio developer prompt)
-cl /O2 /std:c++17 /EHsc /utf-8 firing-order.cpp
+The host controls the drivetrain. For the original terminal dashboard, gearbox, starter and other microphone positions, see [Meenic’s release guide](https://github.com/Meenic/firing-order/blob/1ac83c18551f7cf099feefebb1ff24f5e97ce1d9/README.md).
+
+## Reference results
+
+All 27 presets matched the C++ reference sample for sample in five-second exterior stereo tests on Windows x64 at 48 kHz, 16-bit PCM. The [comparison report](rust/COMPARISON.md) lists the controls and WAV hashes. The Rust resampler has separate tests.
+
+## Upstream history
+
+The first Rust commit is a direct child of [Meenic’s v1.3.0 release commit `1ac83c1`](https://github.com/Meenic/firing-order/commit/1ac83c18551f7cf099feefebb1ff24f5e97ce1d9). The original C++ source remains in the repository as the reference implementation.
+
+[`rust/UPSTREAM_REV`](rust/UPSTREAM_REV) tracks the last upstream revision verified against Rust. To review subsequent changes in PowerShell, run these commands from the repository root with `upstream` pointing to `https://github.com/Meenic/firing-order.git`.
+
+```powershell
+git fetch upstream main
+$base = (Get-Content rust/UPSTREAM_REV -Raw).Trim()
+git log --oneline "$base..upstream/main"
+git diff $base upstream/main -- firing-order.cpp
 ```
 
-CMake puts the program in `build/`, or in `build\Release\` with Visual Studio. The direct commands put it in the current folder.
-
-Keep optimisation on. An unoptimised build may be too slow for live sound. `./firing-order --test` checks every engine on your computer.
-
-## Add your own engine
-
-Copy an entry in `makeEngines()` in `firing-order.cpp` and change the numbers: firing order, displacement, pipe lengths, redline and so on. Loudness sets itself.
-
-Want it in the project? See [CONTRIBUTING.md](CONTRIBUTING.md). What's planned next is in the [roadmap](ROADMAP.md).
-
-## How it was made
-
-Claude Opus 5.6 wrote and tested the original code from my prompts and feedback. It can't hear, so it tuned the sound by measuring it: harmonics, idle speed, rev times and noise.
+After incorporating upstream changes, [refresh the preset table and repeat the reference checks](rust/README.md#refresh-the-preset-table). Advance the revision file only after verifying the updated port.
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). Original Firing Order copyright © 2026 Meenic.

@@ -1,0 +1,8 @@
+[package]
+name = "firing-order"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Real-time engine sound synthesis ported from Meenic's Firing Order"
+repository = "https://github.com/jonasjancarik/firing-order-rs"
